@@ -1,0 +1,17 @@
+[project]
+name = "github-card-generator-backend"
+version = "0.1.0"
+description = "Backend for GitHub Dev Card Generator"
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "fastmcp",
+    "google-adk",
+    "google-generativeai",
+    "python-dotenv",
+    "httpx",
+    "jinja2",
+]
+
+[tool.uv]
+dev-dependencies = []
