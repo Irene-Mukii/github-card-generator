@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub Dev Card Generator</title>
+    <style>
+        body { font-family: sans-serif; display: flex; flex-direction: column; align-items: center; margin-top: 50px; }
+        #card { border: 1px solid #ccc; padding: 20px; border-radius: 10px; margin-top: 20px; min-width: 300px; }
+    </style>
+</head>
+<body>
+    <h1>GitHub Dev Card Generator</h1>
+    <div>
+        <input type="text" id="username" placeholder="Enter GitHub username">
+        <button onclick="generateCard()">Generate Card</button>
+    </div>
+    <div id="card" style="display:none;">
+        <h3>Developer Card</h3>
+        <pre id="result"></pre>
+    </div>
+
+    <script>
+        async function generateCard() {
+            const username = document.getElementById('username').value;
+            if (!username) return alert('Please enter a username');
+            
+            const cardDiv = document.getElementById('card');
+            const resultPre = document.getElementById('result');
+            resultPre.innerText = 'Generating...';
+            cardDiv.style.display = 'block';
+
+            try {
+                const response = await fetch(`/generate/${username}`);
+                const data = await response.json();
+                resultPre.innerText = data.card;
+            } catch (error) {
+                resultPre.innerText = 'Error generating card';
+            }
+        }
+    </script>
+</body>
+</html>
