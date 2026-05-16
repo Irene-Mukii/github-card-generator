@@ -1,7 +1,7 @@
 import os
 import json
 import httpx
-from typing import Dict, List
+from typing import Any, List
 from fastmcp import FastMCP
 import google.generativeai as genai
 from jinja2 import Template
@@ -12,15 +12,30 @@ load_dotenv()
 mcp = FastMCP("GitHub Card Tools")
 
 # Configure Gemini
-# Using the user-specified "gemini-2.0-flash" (or 1.5 if 2.0 is unavailable)
-# Note: "2.5 Flash" is not a standard release yet; mapped to 2.0-flash for implementation.
 api_key = os.getenv("GOOGLE_API_KEY")
 if api_key:
     genai.configure(api_key=api_key)
-model = genai.GenerativeModel('gemini-2.0-flash')
+
+def get_best_model():
+    """Discovers available models and returns the best flash model."""
+    if not api_key:
+        return "gemini-1.5-flash"
+    try:
+        available_models = [m.name.replace("models/", "") for m in genai.list_models() 
+                            if "generateContent" in m.supported_generation_methods]
+        priorities = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash", "gemini-flash-latest"]
+        for model_id in priorities:
+            if model_id in available_models:
+                print(f"Tool using discovered model: {model_id}")
+                return model_id
+        return available_models[0] if available_models else "gemini-1.5-flash"
+    except Exception:
+        return "gemini-1.5-flash"
+
+model = genai.GenerativeModel(get_best_model())
 
 @mcp.tool()
-async def scrape_github(username: str) -> Dict:
+async def scrape_github(username: str) -> Any:
     """
     Calls the GitHub REST API and returns profile details, top 6 repos, 
     and aggregated language stats. Uses GITHUB_TOKEN for authenticated requests.
@@ -70,11 +85,19 @@ async def scrape_github(username: str) -> Dict:
     }
 
 @mcp.tool()
-async def analyze_profile(github_data: Dict) -> Dict:
+async def analyze_profile(github_data: Any) -> Any:
     """
     Calls Gemini 2.0 Flash to analyze the profile and return a JSON object 
     with vibe, skills, fun fact, and theme. Handles quota errors gracefully.
     """
+    # github_data might be passed as a string or dict depending on the agent's interpretation
+    # We ensure it's a dict if it's a string
+    if isinstance(github_data, str):
+        try:
+            github_data = json.loads(github_data)
+        except:
+            pass
+
     prompt = f"""
     Analyze this GitHub profile data and return a JSON object.
     Data: {json.dumps(github_data)}
@@ -108,10 +131,18 @@ async def analyze_profile(github_data: Dict) -> Dict:
         }
 
 @mcp.tool()
-def generate_card_html(username: str, github_data: Dict, analysis: Dict) -> str:
+def generate_card_html(username: str, github_data: Any, analysis: Any) -> str:
     """
     Generates a beautiful, themed HTML card based on GitHub data and AI analysis.
     """
+    # Handle string inputs from agent
+    if isinstance(github_data, str):
+        try: github_data = json.loads(github_data)
+        except: pass
+    if isinstance(analysis, str):
+        try: analysis = json.loads(analysis)
+        except: pass
+
     theme_colors = {
         "hacker": {"bg": "#0d1117", "text": "#c9d1d9", "accent": "#238636", "border": "#30363d"},
         "builder": {"bg": "#f6f8fa", "text": "#24292f", "accent": "#0969da", "border": "#d0d7de"},
@@ -124,7 +155,25 @@ def generate_card_html(username: str, github_data: Dict, analysis: Dict) -> str:
     colors = theme_colors.get(theme_name, theme_colors["builder"])
 
     template_str = """
-    <div style="background-color: {{colors.bg}}; color: {{colors.text}}; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; padding: 32px; border-radius: 16px; border: 1px solid {{colors.border}}; max-width: 480px; box-shadow: 0 8px 24px rgba(0,0,0,0.12);">
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>{{data.name}} - GitHub Dev Card</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: {{ '#f0f0f0' if colors.bg == '#ffffff' else ('#e1e4e8' if colors.bg == '#f6f8fa' else '#010409') }};
+        }
+    </style>
+</head>
+<body>
+    <div style="background-color: {{colors.bg}}; color: {{colors.text}}; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; padding: 32px; border-radius: 16px; border: 1px solid {{colors.border}}; max-width: 480px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); margin: auto;">
         <div style="display: flex; align-items: center; margin-bottom: 24px;">
             <img src="{{data.avatar_url}}" style="width: 88px; height: 88px; border-radius: 50%; border: 4px solid {{colors.accent}}; margin-right: 24px;">
             <div>
@@ -164,7 +213,9 @@ def generate_card_html(username: str, github_data: Dict, analysis: Dict) -> str:
             Did you know? {{analysis.fun_fact}}
         </div>
     </div>
-    """
+</body>
+</html>
+"""
     
     template = Template(template_str)
     return template.render(username=username, data=github_data, analysis=analysis, colors=colors)

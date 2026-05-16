@@ -4,40 +4,422 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>GitHub Dev Card Generator</title>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
-        body { font-family: sans-serif; display: flex; flex-direction: column; align-items: center; margin-top: 50px; }
-        #card { border: 1px solid #ccc; padding: 20px; border-radius: 10px; margin-top: 20px; min-width: 300px; }
+        :root {
+            --bg-color: #0d1117;
+            --card-bg: #161b22;
+            --text-color: #f0f6fc;
+            --text-secondary: #8b949e;
+            --accent-color: #238636;
+            --accent-hover: #2ea043;
+            --border-color: #30363d;
+            --error-color: #f85149;
+            --link-color: #58a6ff;
+            --shadow-sm: 0 1px 0 rgba(1, 4, 9, 0.04);
+            --shadow-md: 0 4px 24px rgba(0, 0, 0, 0.4);
+            --transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            line-height: 1.5;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 4rem 1rem;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .container {
+            max-width: 640px;
+            width: 100%;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+
+        h1 {
+            font-size: 3rem;
+            font-weight: 800;
+            letter-spacing: -0.05em;
+            margin-bottom: 0.75rem;
+            background: linear-gradient(135deg, #79c0ff 0%, #d2a8ff 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+            font-weight: 400;
+        }
+
+        /* Search Box */
+        .search-container {
+            background: var(--card-bg);
+            padding: 2rem;
+            border-radius: 20px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--shadow-md);
+            margin-bottom: 2.5rem;
+            display: flex;
+            gap: 0.75rem;
+            transition: var(--transition);
+        }
+
+        .search-container:focus-within {
+            border-color: var(--link-color);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+        }
+
+        input[type="text"] {
+            flex: 1;
+            background: #010409;
+            border: 1px solid var(--border-color);
+            color: white;
+            padding: 1rem 1.25rem;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-family: inherit;
+            transition: var(--transition);
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            border-color: var(--link-color);
+            box-shadow: 0 0 0 4px rgba(88, 166, 255, 0.15);
+        }
+
+        button#generate-btn {
+            background-color: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 0 1.5rem;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            white-space: nowrap;
+        }
+
+        button#generate-btn:hover {
+            background-color: var(--accent-hover);
+            transform: scale(1.02);
+            box-shadow: 0 4px 12px rgba(35, 134, 54, 0.3);
+        }
+
+        button#generate-btn:active {
+            transform: scale(0.98);
+        }
+
+        button#generate-btn:disabled {
+            background-color: #21352b;
+            color: var(--text-secondary);
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* Loading & Status */
+        .status-area {
+            text-align: center;
+            margin-bottom: 1.5rem;
+            min-height: 24px;
+        }
+
+        #status-msg {
+            font-size: 0.95rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            transition: var(--transition);
+        }
+
+        #status-msg.error {
+            color: var(--error-color);
+        }
+
+        .loader {
+            display: none;
+            width: 24px;
+            height: 24px;
+            border: 3px solid rgba(255, 255, 255, 0.05);
+            border-radius: 50%;
+            border-top-color: var(--link-color);
+            animation: spin 0.8s linear infinite;
+            margin: 1rem auto;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Result Area */
+        #result-container {
+            display: none;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        #result-container.show {
+            display: block;
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .preview-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.25rem;
+            padding: 0 0.5rem;
+        }
+
+        .preview-header h3 {
+            font-size: 1.25rem;
+            font-weight: 700;
+        }
+
+        .actions {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        .actions a {
+            color: var(--link-color);
+            text-decoration: none;
+            font-size: 0.9rem;
+            font-weight: 500;
+            transition: var(--transition);
+        }
+
+        .actions a:hover {
+            text-decoration: underline;
+        }
+
+        .download-btn {
+            background: #21262d;
+            border: 1px solid var(--border-color);
+            color: #c9d1d9;
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .download-btn:hover {
+            background: #30363d;
+            border-color: #8b949e;
+            transform: translateY(-1px);
+        }
+
+        .card-wrapper {
+            background: #010409;
+            border-radius: 24px;
+            padding: 12px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+            overflow: hidden;
+            margin-bottom: 2rem;
+        }
+
+        .preview-card {
+            width: 100%;
+            height: 600px;
+            border: none;
+            display: block;
+            border-radius: 16px;
+        }
+
+        .agent-notes {
+            background: rgba(88, 166, 255, 0.05);
+            padding: 1.5rem;
+            border-radius: 16px;
+            border: 1px solid rgba(88, 166, 255, 0.15);
+            font-size: 0.95rem;
+            line-height: 1.6;
+            color: #adbac7;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .agent-notes::before {
+            content: "AGENT ANALYSIS";
+            position: absolute;
+            top: 0;
+            left: 0;
+            background: var(--link-color);
+            color: #0d1117;
+            font-size: 10px;
+            font-weight: 900;
+            padding: 2px 8px;
+            border-bottom-right-radius: 8px;
+        }
+
+        /* Utilities */
+        .hidden { display: none; }
     </style>
 </head>
 <body>
-    <h1>GitHub Dev Card Generator</h1>
-    <div>
-        <input type="text" id="username" placeholder="Enter GitHub username">
-        <button onclick="generateCard()">Generate Card</button>
-    </div>
-    <div id="card" style="display:none;">
-        <h3>Developer Card</h3>
-        <pre id="result"></pre>
+    <div class="container">
+        <header>
+            <h1>Dev Card</h1>
+            <p class="subtitle">Turn your GitHub profile into a premium identity card.</p>
+        </header>
+
+        <div class="search-container">
+            <input type="text" id="username" placeholder="Enter GitHub username..." spellcheck="false" autocomplete="off">
+            <button id="generate-btn">
+                <span>Generate</span>
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8.22 2.97a.75.75 0 011.06 0l4.25 4.25a.75.75 0 010 1.06l-4.25 4.25a.75.75 0 01-1.06-1.06L11.94 8 8.22 4.28a.75.75 0 010-1.06z"></path><path d="M14.5 8a.75.75 0 01-.75.75H1.75a.75.75 0 010-1.5h12a.75.75 0 01.75.75z"></path></svg>
+            </button>
+        </div>
+
+        <div class="status-area">
+            <div id="status-msg"></div>
+            <div class="loader" id="loader"></div>
+        </div>
+
+        <div id="result-container">
+            <div class="preview-header">
+                <h3>Preview</h3>
+                <div class="actions">
+                    <a id="github-link" href="#" target="_blank">View GitHub</a>
+                    <button class="download-btn" id="download-btn">Download Card</button>
+                </div>
+            </div>
+            
+            <div class="card-wrapper">
+                <iframe class="preview-card" id="card-iframe"></iframe>
+            </div>
+
+            <div class="agent-notes" id="agent-notes"></div>
+        </div>
     </div>
 
     <script>
-        async function generateCard() {
-            const username = document.getElementById('username').value;
-            if (!username) return alert('Please enter a username');
-            
-            const cardDiv = document.getElementById('card');
-            const resultPre = document.getElementById('result');
-            resultPre.innerText = 'Generating...';
-            cardDiv.style.display = 'block';
+        // Fallback for local testing if envsubst hasn't run
+        const ENV_BACKEND_URL = "${BACKEND_URL}";
+        const BACKEND_URL = ENV_BACKEND_URL.startsWith("$") ? "http://localhost:8080" : ENV_BACKEND_URL;
 
+        const usernameInput = document.getElementById('username');
+        const generateBtn = document.getElementById('generate-btn');
+        const statusMsg = document.getElementById('status-msg');
+        const loader = document.getElementById('loader');
+        const resultContainer = document.getElementById('result-container');
+        const cardIframe = document.getElementById('card-iframe');
+        const agentNotes = document.getElementById('agent-notes');
+        const downloadBtn = document.getElementById('download-btn');
+        const githubLink = document.getElementById('github-link');
+
+        let currentHtml = '';
+        let currentUsername = '';
+
+        async function generateCard() {
+            const username = usernameInput.value.trim();
+            if (!username) {
+                showError('Please enter a GitHub username');
+                return;
+            }
+
+            // Reset UI State
+            generateBtn.disabled = true;
+            statusMsg.textContent = 'Agent is analyzing your profile...';
+            statusMsg.className = '';
+            loader.style.display = 'block';
+            
+            // Hide previous result with a quick fade
+            resultContainer.classList.remove('show');
+            
             try {
-                const response = await fetch(`/generate/${username}`);
+                // Using dynamic backend URL from environment
+                const response = await fetch(`${BACKEND_URL}/generate`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username })
+                });
+
                 const data = await response.json();
-                resultPre.innerText = data.card;
-            } catch (error) {
-                resultPre.innerText = 'Error generating card';
+
+                if (!response.ok) {
+                    throw new Error(data.detail || 'Failed to generate card');
+                }
+
+                currentHtml = data.html;
+                currentUsername = data.username;
+                
+                // Update UI components
+                githubLink.href = `https://github.com/${currentUsername}`;
+                
+                // Use a blob for the iframe to ensure isolation and proper rendering
+                const blob = new Blob([currentHtml], { type: 'text/html' });
+                cardIframe.src = URL.createObjectURL(blob);
+                
+                agentNotes.textContent = data.agent_response;
+                
+                // Show with animation
+                setTimeout(() => {
+                    resultContainer.style.display = 'block';
+                    // Trigger reflow for animation
+                    resultContainer.offsetHeight; 
+                    resultContainer.classList.add('show');
+                    statusMsg.textContent = 'Card generated successfully';
+                }, 50);
+
+            } catch (err) {
+                showError(err.message);
+                console.error(err);
+            } finally {
+                generateBtn.disabled = false;
+                loader.style.display = 'none';
             }
         }
+
+        function showError(msg) {
+            statusMsg.textContent = msg;
+            statusMsg.className = 'error';
+            resultContainer.classList.remove('show');
+        }
+
+        function downloadCard() {
+            const blob = new Blob([currentHtml], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `github-card-${currentUsername}.html`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        generateBtn.addEventListener('click', generateCard);
+        usernameInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') generateCard();
+        });
+        downloadBtn.addEventListener('click', downloadCard);
     </script>
 </body>
 </html>
