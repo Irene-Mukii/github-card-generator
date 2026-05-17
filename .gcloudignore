@@ -1,0 +1,14 @@
+.git
+.gitignore
+node_modules
+**/__pycache__
+**/.env
+**/*.pyc
+**/*.pyo
+**/*.pyd
+.dbf
+.DS_Store
+venv/
+.venv/
+commit_msg.txt
+docker-compose.yml

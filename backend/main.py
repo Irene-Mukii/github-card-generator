@@ -90,7 +90,8 @@ async def generate_card(request: GenerateRequest):
     except Exception as e:
         # FALLBACK: If Gemini quota is exhausted (429) or Agent fails, 
         # execute the sequence manually in Python code.
-        print(f"Agent failed ({e}). Falling back to manual pipeline...")
+        agent_error_str = str(e)
+        print(f"Agent failed ({agent_error_str}). Falling back to manual pipeline...")
         try:
             github_data = await scrape_github(username)
             analysis = await analyze_profile(github_data)
@@ -102,7 +103,8 @@ async def generate_card(request: GenerateRequest):
                 "username": username,
                 "card_url": f"/static/cards/{username}.html",
                 "html": html,
-                "agent_response": "I've generated your card using my direct processing pipeline (Gemini was temporarily unavailable)."
+                "agent_response": "I've generated your card using my direct processing pipeline (Gemini was temporarily unavailable).",
+                "agent_error": agent_error_str
             }
         except Exception as fallback_error:
             raise HTTPException(status_code=500, detail=f"Both Agent and Fallback failed: {fallback_error}")
@@ -120,4 +122,5 @@ async def root():
     return {"message": "GitHub Dev Card Generator API is running"}
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=8080)
+    port = int(os.environ.get("PORT", 8080))
+    uvicorn.run(app, host="0.0.0.0", port=port)

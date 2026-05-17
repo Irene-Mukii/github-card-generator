@@ -366,6 +366,12 @@
                 if (!response.ok) {
                     throw new Error(data.detail || 'Failed to generate card');
                 }
+                
+                // Log the agent orchestration error if the fallback pipeline was used
+                if (data.agent_error) {
+                    console.warn("Agent Orchestration Failed. Fallback pipeline was used. Original Error:");
+                    console.error(data.agent_error);
+                }
 
                 currentHtml = data.html;
                 currentUsername = data.username;
